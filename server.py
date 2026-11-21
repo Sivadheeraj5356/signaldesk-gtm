@@ -162,21 +162,41 @@ def local_ai(a,cfg):
     if not result.startswith('Would ') or not result.endswith('?') or len(result)>500: raise ValueError('Local model did not return a complete bounded question')
     return draft(a,cfg)+'\n\nAI-suggested value question (review before use): '+result
 
+def _cloud_question(endpoint,key,model,prompt):
+    payload=json.dumps({'model':model,'messages':[{'role':'user','content':prompt}],'max_tokens':80,'temperature':0.1}).encode()
+    req=urllib.request.Request(endpoint,data=payload,headers={'Content-Type':'application/json','Authorization':'Bearer '+key})
+    with urllib.request.urlopen(req,timeout=30) as r: data=json.loads(r.read(1000000))
+    return text(data['choices'][0]['message']['content'],1000).strip('"')
+
 def gemini_ai(a,cfg):
-    key=os.environ.get('SIGNALDESK_GEMINI_API_KEY','')
-    if not key: raise ValueError('Gemini is not configured on this server. The operator sets SIGNALDESK_GEMINI_API_KEY.')
-    model=os.environ.get('SIGNALDESK_GEMINI_MODEL','gemini-flash-latest')
     prompt='Rewrite the following seller offer as one short question to a prospective customer. Start with Would and end with ?. Do not add facts, company names, research or commentary. Offer: '+cfg['offer'][:350]
-    payload=json.dumps({'contents':[{'parts':[{'text':prompt}]}],'generationConfig':{'maxOutputTokens':80,'temperature':0.1}}).encode()
-    req=urllib.request.Request('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',
-                               data=payload,headers={'Content-Type':'application/json','x-goog-api-key':key})
-    try:
-        with urllib.request.urlopen(req,timeout=30) as r: data=json.loads(r.read(1000000))
-    except Exception: raise ValueError('Gemini request failed or timed out. Existing drafts were not changed.')
-    try: result=text(data['candidates'][0]['content']['parts'][0]['text'],1000).strip('"')
-    except Exception: raise ValueError('Gemini returned an unreadable response; no draft was changed.')
+    result=None
+    key=os.environ.get('SIGNALDESK_GEMINI_API_KEY','')
+    if key:
+        model=os.environ.get('SIGNALDESK_GEMINI_MODEL','gemini-flash-latest')
+        payload=json.dumps({'contents':[{'parts':[{'text':prompt}]}],'generationConfig':{'maxOutputTokens':80,'temperature':0.1}}).encode()
+        req=urllib.request.Request('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',
+                                   data=payload,headers={'Content-Type':'application/json','x-goog-api-key':key})
+        try:
+            with urllib.request.urlopen(req,timeout=30) as r: data=json.loads(r.read(1000000))
+            result=text(data['candidates'][0]['content']['parts'][0]['text'],1000).strip('"')
+        except Exception: result=None
+    if result is None:
+        for env_key,env_model,endpoint,default_model in (
+            ('SIGNALDESK_GROQ_API_KEY','SIGNALDESK_GROQ_MODEL','https://api.groq.com/openai/v1/chat/completions','openai/gpt-oss-120b'),
+            ('SIGNALDESK_OPENROUTER_API_KEY','SIGNALDESK_OPENROUTER_MODEL','https://openrouter.ai/api/v1/chat/completions','google/gemma-4-31b-it:free')):
+            k=os.environ.get(env_key,'')
+            if not k: continue
+            try:
+                result=_cloud_question(endpoint,k,os.environ.get(env_model,default_model),prompt)
+                break
+            except Exception: result=None
+    if result is None:
+        if not any(os.environ.get(v,'') for v in ('SIGNALDESK_GEMINI_API_KEY','SIGNALDESK_GROQ_API_KEY','SIGNALDESK_OPENROUTER_API_KEY')):
+            raise ValueError('Gemini is not configured on this server. The operator sets SIGNALDESK_GEMINI_API_KEY.')
+        raise ValueError('AI draft request failed or timed out on all providers. Existing drafts were not changed.')
     if not result.startswith('Would ') or not result.endswith('?') or len(result)>500:
-        raise ValueError('Gemini did not return a complete bounded question; review offer or retry')
+        raise ValueError('AI did not return a complete bounded question; review offer or retry')
     # Same privacy contract as the local model: only the seller offer text leaves the
     # workspace; research, contacts and lead data are never sent to the provider.
     return draft(a,cfg)+'\n\nAI-suggested value question (review before use): '+result
@@ -255,7 +275,7 @@ def state():
     cfg=cfg_rows[0][1] if cfg_rows else DEFAULT.copy()
     runs=items('runs');runs.sort(key=lambda r:r.get('at',''),reverse=True)
     conns=[dict(provider=c2['provider'],identity=c2.get('identity'),status=c2.get('status'),connected_at=c2.get('connected_at')) for c2 in items('connections',True)]
-    out=dict(accounts=items('accounts'),config=cfg,runs=runs,campaigns=items('campaigns',True),outreach=items('outreach',True),jobs=items('jobs',True),ai_enabled=bool(os.environ.get('SIGNALDESK_GGUF')) or os.environ.get('SIGNALDESK_ENABLE_OLLAMA')=='1',gemini_enabled=bool(os.environ.get('SIGNALDESK_GEMINI_API_KEY')),send_providers=senders.provider_state(ws()),book_providers=bookers.provider_state(ws()),connections=conns,gmail_oauth_configured=security.google_configured())
+    out=dict(accounts=items('accounts'),config=cfg,runs=runs,campaigns=items('campaigns',True),outreach=items('outreach',True),jobs=items('jobs',True),ai_enabled=bool(os.environ.get('SIGNALDESK_GGUF')) or os.environ.get('SIGNALDESK_ENABLE_OLLAMA')=='1',gemini_enabled=any(os.environ.get(v,'') for v in ('SIGNALDESK_GEMINI_API_KEY','SIGNALDESK_GROQ_API_KEY','SIGNALDESK_OPENROUTER_API_KEY')),send_providers=senders.provider_state(ws()),book_providers=bookers.provider_state(ws()),connections=conns,gmail_oauth_configured=security.google_configured())
     out['workspace']=ws(); out['email']=getattr(CTX,'email',None)
     if ws()=='owner': out['grants']=grants()
     return out
@@ -380,7 +400,7 @@ def action(path,d):
         if cfg.get('ai_provider') not in ['local','gemini']: cfg['ai_provider']='local'
         cfg['ai_terms']=cfg.get('ai_terms') in [True,'true','1','on',1]
         if cfg['ai'] and cfg['ai_provider']=='gemini':
-            if not os.environ.get('SIGNALDESK_GEMINI_API_KEY'): raise ValueError('Gemini is not configured on this server. The operator sets SIGNALDESK_GEMINI_API_KEY; no key is entered here.')
+            if not any(os.environ.get(v,'') for v in ('SIGNALDESK_GEMINI_API_KEY','SIGNALDESK_GROQ_API_KEY','SIGNALDESK_OPENROUTER_API_KEY')): raise ValueError('No AI provider is configured on this server. The operator sets SIGNALDESK_GEMINI_API_KEY, SIGNALDESK_GROQ_API_KEY or SIGNALDESK_OPENROUTER_API_KEY; no key is entered here.')
             if not cfg['ai_terms']: raise ValueError('Confirm the Gemini terms acknowledgment before enabling cloud drafts: on the free tier, Google uses submitted content to improve its products and human reviewers may read it (https://ai.google.dev/gemini-api/terms). This request sends only the offer text; it does not include research, contacts or lead data.')
         if cfg.get('channel') not in ['email','linkedin','partner']: raise ValueError('Unknown distribution channel')
         with connect() as c:
