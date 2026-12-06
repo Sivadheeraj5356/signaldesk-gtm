@@ -1,9 +1,9 @@
 """Outreach sequences: qualified accounts move initial -> follow-up -> meeting request.
 
-This module never sends, emails, invites or books anything. Step drafts are prepared
-for human review inside the app; any actual send happens outside the app and is
-recorded back manually ('sent'). A dry-run plan shows what would happen without
-mutating any state.
+Step drafts are prepared for human review inside the app. A real send or booking
+needs a configured provider for the workspace, a recorded campaign approval, a bound
+recipient and an approved draft; dry-run is the default. Outcomes can also be marked
+manually. A dry-run plan shows what would happen without mutating any state.
 """
 import json, uuid, re
 

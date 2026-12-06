@@ -1,6 +1,6 @@
 # SignalDesk
 
-A single-owner GTM workspace for account research, qualification, draft preparation and human review. Server deployment is the default product path; local running is optional. No campaign delivery or CRM sync is implemented.
+A GTM workspace: describe your company, find candidate accounts, research them, find published contacts, qualify, prepare outreach sequences, and send or book only after human approval. Server deployment is the default product path; local running is optional. CRM sync is not implemented. Live: https://signaldesk-gtm.vercel.app (Render backup).
 
 ## Server deployment (v0.4)
 
@@ -61,8 +61,16 @@ Open **http://127.0.0.1:8787**. Click **Try sample data**, then **Run workflow**
 | SQLite persistence, workspace JSON backup/validated atomic restore, run snapshots and CSV export | Implemented and tested |
 | Local GGUF AI value question | Actual Qwen 2.5 1.5B Q4 inference tested; optional install, human review required |
 | Local Ollama generation | Optional adapter implemented; Ollama-specific path not live-tested |
-| Email discovery/verification, enrichment waterfall, CRM sync, schedules, campaign delivery, automated analytics | Not implemented |
-| Server hosting | Single-owner HTTPS deployment mode with login and durable PostgreSQL; multi-tenant isolation not implemented |
+| Company profile onboarding (name, website, details, LinkedIn URL) feeding the playbook | Implemented |
+| Lead discovery from one public source page, and ICP-driven discovery through free public JSON APIs (Brave only when the operator sets a key) | Implemented; candidates stay unverified until researched |
+| Contact discovery from the company's own published pages (mailto, tel, LinkedIn links, visible emails), each with source URL and status | Implemented; no guessing as fact, no paid data tools, no private LinkedIn scraping |
+| Outreach sequences (initial, follow-up, meeting request) with per-step review, dry-run plan and manual outcome marks | Implemented and tested |
+| Sending through each workspace's own Gmail connection (OIDC identity, minimal scopes, encrypted tokens) behind a recorded approval; dry-run is the default | Implemented; needs the operator's Google OAuth client, and a real send needs the owner's approval |
+| Meeting booking: recipient books via your scheduling link, or Cal.com API v2 when a key is configured | Implemented; Cal.com untested live without a key |
+| Multi-user workspaces (email/password and Google sign-in, owner-granted access, per-workspace data isolation) | Implemented and tested |
+| Free-tier cloud drafts (Gemini, Groq, OpenRouter) | Implemented; needs an operator key, template drafts otherwise |
+| Email verification services, paid enrichment waterfalls, CRM sync, scheduled sends, automated analytics | Not implemented |
+| Server hosting | HTTPS deployment on Vercel (Render as backup) with durable PostgreSQL |
 
 ## Optional real local AI
 
@@ -105,7 +113,7 @@ Maximum 500 records per import, 2 MB CSV client limit, 10 MB HTTP JSON request l
 
 ## Safety and data
 
-- Local mode binds loopback; server mode uses exact configured HTTPS Host/Origin plus owner sessions and CSRF checks. No CORS allowance. This is a single-owner pilot, not multi-tenant SaaS.
+- Local mode binds loopback; server mode uses exact configured HTTPS Host/Origin plus owner sessions and CSRF checks. No CORS allowance. Workspaces are isolated per account; keep the free-tier limits in mind.
 - SQLite stays in `signaldesk.sqlite3`, or set `SIGNALDESK_DB` to another path. Do not commit your database or exported prospect data. Back up the database with the server stopped.
 - No telemetry, trackers, remote fonts, delivery credentials or send endpoint. Public homepage fetching happens only when explicitly requested. No background scraping or contact collection. Source links can still lead to unsafe content.
 - Edits, settings changes and reruns reset review marks. Suppressed records are excluded from drafts and exports. Changing suppression also resets review.

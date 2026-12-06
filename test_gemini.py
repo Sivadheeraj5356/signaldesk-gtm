@@ -67,7 +67,7 @@ def test_config_gate_terms_and_key(monkeypatch, tmp_path):
     monkeypatch.delenv('SIGNALDESK_GEMINI_API_KEY')
     with pytest.raises(ValueError) as e:
         server.action('/api/config', dict(base, ai=True, ai_provider='gemini', ai_terms=True))
-    assert 'not configured' in str(e.value)
+    assert 'No AI provider is configured' in str(e.value)
 
 def test_state_never_contains_key(monkeypatch, tmp_path):
     _mk(tmp_path, monkeypatch, key='SECRET-KEY-12345')

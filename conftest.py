@@ -17,3 +17,14 @@ def _pg_reset(monkeypatch):
             c.execute('DROP SCHEMA IF EXISTS "' + name + '" CASCADE')
     storage.READY.clear()
     yield
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    """Per-domain/source cooldowns are process-global; isolate tests from each other."""
+    try:
+        import server
+        server.RESEARCH_LAST.clear()
+    except Exception:
+        pass
+    yield
