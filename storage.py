@@ -34,13 +34,21 @@ class Postgres:
         try:self.c.rollback() if typ else self.c.commit()
         finally:self.c.close()
     def close(self):self.c.close()
+class LocalConnection(sqlite3.Connection):
+    """A workspace checkout owns one transaction and releases its file on exit."""
+    def __exit__(self, typ, value, traceback):
+        try:
+            return super().__exit__(typ, value, traceback)
+        finally:
+            self.close()
+
 def connect(path,ws=None):
     url=os.environ.get('DATABASE_URL')
     if url:return Postgres(url,ws)
     if ws and ws!='owner':
         safe=re.sub('[^a-z0-9_-]','_',str(ws))[:40]
         path=re.sub(r'(\.sqlite3)?$','',str(path))+'-'+safe+'.sqlite3'
-    c=sqlite3.connect(path,timeout=15);c.row_factory=sqlite3.Row
+    c=sqlite3.connect(path,timeout=15,factory=LocalConnection);c.row_factory=sqlite3.Row
     for t,cols in [('jobs','id TEXT PRIMARY KEY, data TEXT NOT NULL'),('campaigns','id TEXT PRIMARY KEY, data TEXT NOT NULL'),('outreach','id TEXT PRIMARY KEY, data TEXT NOT NULL'),('connections','id TEXT PRIMARY KEY, data TEXT NOT NULL'),('accounts','id TEXT PRIMARY KEY, data TEXT NOT NULL'),('config','id INTEGER PRIMARY KEY, data TEXT NOT NULL'),('runs','id TEXT PRIMARY KEY, at TEXT, data TEXT NOT NULL')]:c.execute('CREATE TABLE IF NOT EXISTS '+t+'('+cols+')')
     c.commit();return c
 def probe(path):
