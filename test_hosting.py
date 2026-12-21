@@ -50,6 +50,26 @@ class HostingTests(unittest.TestCase):
     r=urllib.request.urlopen(urllib.request.Request(base+'/app?connected=gmail&identity=x',headers={'Cookie':cookie}))
     self.assertEqual(r.status,200);self.assertIn('SignalDesk',r.read().decode())
   finally:srv.shutdown();srv.server_close()
+ def test_gmail_return_ends_cross_site_redirect_without_session_cookie(self):
+  srv=ThreadingHTTPServer(('127.0.0.1',0),s.Handler)
+  threading.Thread(target=srv.serve_forever,daemon=True).start()
+  base=f'http://127.0.0.1:{srv.server_port}'
+  try:
+   with patch.dict(os.environ,{'SIGNALDESK_ORIGIN':base.replace('http:', 'https:')}):
+    with patch.object(security,'gmail_connect_finish',return_value={'connected':'fixture@example.org'}):
+     with urllib.request.urlopen(base+'/api/connect/gmail/callback?code=fakecode&state=fakestate') as response:
+      html=response.read().decode()
+      self.assertEqual(response.status,200)
+      self.assertIsNone(response.headers.get('Location'))
+      self.assertEqual(response.headers['Cache-Control'],'no-store')
+      self.assertEqual(response.headers['Referrer-Policy'],'no-referrer')
+      self.assertIn('location.replace("/")',html)
+      for value in ['fixture@example.org','fakecode','fakestate']:self.assertNotIn(value,html)
+    with self.assertRaises(urllib.error.HTTPError) as err:
+     urllib.request.urlopen(base+'/api/connect/gmail/callback?error=access_denied')
+    self.assertEqual(err.exception.code,400)
+    self.assertIn(b'Return to SignalDesk',err.exception.read())
+  finally:srv.shutdown();srv.server_close()
  def test_render_origin_fallback(self):
   with patch.dict(os.environ,{'SIGNALDESK_ORIGIN':'','RENDER_EXTERNAL_URL':'https://actual-render.example'}):
    security.validate();self.assertEqual(security.origin(),'https://actual-render.example')

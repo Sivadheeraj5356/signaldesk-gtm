@@ -445,7 +445,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.trusted(): return self.send(403,{'error':'Local access only'})
         if self.path in ['/robots.txt','/sitemap.xml','/llms.txt']:
             f=ROOT/self.path.lstrip('/')
-            if f.is_file(): return self.send(200,f.read_text(),'application/xml' if self.path.endswith('.xml') else 'text/plain')
+            if f.is_file(): return self.send(200,f.read_text(encoding='utf-8'),'application/xml' if self.path.endswith('.xml') else 'text/plain')
         if security.enabled():
             auth=security.session(sys.modules[__name__],self.headers.get('Cookie'))
             if self.path=='/api/auth':return self.send(200,{'authenticated':bool(auth),'csrf':auth['csrf'] if auth else None})
@@ -458,10 +458,20 @@ class Handler(BaseHTTPRequestHandler):
                 import urllib.parse as _up
                 q=_up.parse_qs(_up.urlparse(self.path).query)
                 try:
-                    r=security.gmail_connect_finish(sys.modules[__name__],q.get('code',[None])[0],q.get('state',[None])[0])
-                    self.send_response(302);self.send_header('Location','/app?connected=gmail&identity='+r['connected']);self.send_header('Content-Length','0');self.end_headers();return
-                except ValueError as e:
-                    self.send_response(302);self.send_header('Location','/app?connect_error=1');self.send_header('Content-Length','0');self.end_headers();return
+                    security.gmail_connect_finish(sys.modules[__name__],q.get('code',[None])[0],q.get('state',[None])[0])
+                except ValueError:
+                    return self.send(400, (
+                        '<!doctype html><title>Gmail connection incomplete</title>'
+                        '<p>Gmail connection incomplete. Open Outreach and try again.</p>'
+                        '<a href="/">Return to SignalDesk</a>'
+                    ), 'text/html')
+                # End the cross-site redirect chain before requesting a page
+                # protected by the Strict cookie. Never put the mailbox in a URL.
+                return self.send(200, (
+                    '<!doctype html><title>Gmail connected</title>'
+                    '<p>Gmail connected. <a href="/">Return to SignalDesk</a></p>'
+                    '<script>location.replace("/")</script>'
+                ), 'text/html')
             if self.path=='/api/auth/google/start':
                 if not security.google_configured():return self.send(400,{'error':'Google sign-in is not configured'})
                 self.send_response(302);self.send_header('Location',security.google_start(sys.modules[__name__]));self.send_header('Content-Length','0');self.end_headers();return
@@ -474,9 +484,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_response(302);self.send_header('Location','/');self.send_header('Set-Cookie',security.COOKIE.format(raw));self.send_header('Content-Length','0');self.end_headers();return
             if not auth:
                 if self.path=='/':
-                    return self.send(200,(ROOT/'landing.html').read_text(),'text/html')
+                    return self.send(200,(ROOT/'landing.html').read_text(encoding='utf-8'),'text/html')
                 if self.path in ['/sign-in','/index.html']:
-                    page=(ROOT/'login.html').read_text().replace('__GOOGLE_ENABLED__','true' if security.google_configured() else 'false')
+                    page=(ROOT/'login.html').read_text(encoding='utf-8').replace('__GOOGLE_ENABLED__','true' if security.google_configured() else 'false')
                     return self.send(200,page,'text/html')
                 return self.send(401,{'error':'Sign in required'})
             if not check_grant(auth):
@@ -489,8 +499,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=='/api/export': return self.send(200,export(),'text/csv')
         if self.path=='/sign-in':
             self.send_response(302);self.send_header('Location','/');self.send_header('Content-Length','0');self.end_headers();return
-        if self.path.split('?')[0]=='/app': return self.send(200,(ROOT/'index.html').read_text(),'text/html')
-        if self.path in ['/','/index.html']: return self.send(200,(ROOT/'index.html').read_text(),'text/html')
+        if self.path.split('?')[0]=='/app': return self.send(200,(ROOT/'index.html').read_text(encoding='utf-8'),'text/html')
+        if self.path in ['/','/index.html']: return self.send(200,(ROOT/'index.html').read_text(encoding='utf-8'),'text/html')
         return self.send(404,{'error':'Not found'})
     def do_POST(self):
         if not self.trusted(): return self.send(403,{'error':'Local access only'})
