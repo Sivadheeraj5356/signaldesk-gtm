@@ -1,6 +1,18 @@
 # SignalDesk
 
-A GTM workspace: describe your company, find candidate accounts, research them, find published contacts, qualify, prepare outreach sequences, and send or book only after human approval. Server deployment is the default product path; local running is optional. CRM sync is not implemented. Live: https://signaldesk-gtm.vercel.app (Render backup).
+Research accounts, qualify leads and prepare personalized outreach. The workflow keeps a human approval step before sending.
+
+[Open SignalDesk](https://signaldesk-gtm.vercel.app/) · [First steps](#first-steps) · [Contributing](#contributing)
+
+## First steps
+
+### Review a campaign
+
+Start with a company description, inspect the sources behind each account and check suppression rules before preparing a draft.
+
+### Test without sending
+
+Use synthetic contacts and a disconnected mailbox. Live Gmail access depends on the OAuth audience, scopes and account permissions.
 
 ## Server deployment (v0.4)
 
@@ -161,3 +173,7 @@ The Experiments board stores marketing hypotheses, channel, content draft, manua
 The first wedge is a trustworthy account-to-draft loop. Further work: deeper source retrieval, better evaluated AI, configurable workflow nodes, explicit provider cost controls, CRM adapters, consent-aware approved delivery and outcome feedback. Those are future work, not working features today.
 
 Category references, checked October 20, 2026: [Clay workflows](https://www.clay.com/workflows), [Clay developer workflow guide](https://developers.clay.com/use-cases/run-gtm-workflows). These were used for category understanding only; no Clay source code, assets or branding were copied.
+
+## Contributing
+
+Include a minimal reproduction, expected behavior and the checks you ran. Use synthetic inputs and remove credentials from examples. For changes to the workflow above, show the result before and after the change.

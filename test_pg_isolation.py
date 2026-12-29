@@ -1,21 +1,26 @@
 """PostgreSQL-backed tenant isolation: the open-signup gate.
 Spins up a throwaway local PG (pgserver), runs real server actions for two
 tenants, and proves schema separation directly in the database."""
-import os, shutil, types, datetime
+import os, types, datetime, unittest
 import pytest
 
-pgserver = pytest.importorskip('pgserver')
+try:
+    import pgserver
+except ModuleNotFoundError as exc:
+    if exc.name != 'pgserver':
+        raise
+    raise unittest.SkipTest('Optional pgserver package required for local PostgreSQL tests') from exc
 import psycopg
 import storage, accounts, security, server
 
 @pytest.fixture(scope='module')
-def pg():
-    shutil.rmtree('/tmp/pgdata-test', ignore_errors=True)
-    srv = pgserver.get_server('/tmp/pgdata-test')
-    yield srv.get_uri()
-    try: srv.cleanup()
-    except Exception: pass
-    shutil.rmtree('/tmp/pgdata-test', ignore_errors=True)
+def pg(tmp_path_factory):
+    data_dir = tmp_path_factory.mktemp("signaldesk-postgres")
+    srv = pgserver.get_server(str(data_dir))
+    try:
+        yield srv.get_uri()
+    finally:
+        srv.cleanup()
 
 @pytest.fixture()
 def env(pg, monkeypatch):
