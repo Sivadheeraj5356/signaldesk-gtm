@@ -14,6 +14,12 @@ Start with a company description, inspect the sources behind each account and ch
 
 Use synthetic contacts and a disconnected mailbox. Live Gmail access depends on the OAuth audience, scopes and account permissions.
 
+## Sign-in and recovery
+
+Email sign-in and account creation use separate password rules. New accounts require at least ten characters. Switching modes clears the password while retaining the email address. The Google option only appears on configured hosts.
+
+A timed-out sign-up can still have reached the server. Try signing in before repeating registration. If Google denies access during OAuth testing, check the consent audience and approved test users. Do not share login codes or credentials in issues.
+
 ## Server deployment (v0.4)
 
 Use `render.yaml` on a free Render web service with a **separate durable PostgreSQL database** (for example a dedicated free Supabase project). Set these private environment variables in your host, never in Git:

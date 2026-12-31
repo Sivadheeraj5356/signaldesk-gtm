@@ -7,14 +7,22 @@
 h1{font-size:26px;font-weight:700;letter-spacing:-.03em;line-height:1.2;margin:0 0 10px}
 .sub{color:#71717a;font-size:14.5px;margin:0 0 28px}
 .google[hidden]{display:none}
-.google{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:11px;border:1px solid #d4d4d8;border-radius:999px;background:#fff;color:#18181b;font:600 14.5px inherit;text-decoration:none;cursor:pointer;transition:background .15s,border-color .15s}.google:hover{background:#fafafa;border-color:#a1a1aa}
+.google{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:11px;border:1px solid #d4d4d8;border-radius:999px;background:#fff;color:#18181b;font:inherit;font-size:14.5px;font-weight:600;text-decoration:none;cursor:pointer;transition:background .15s,border-color .15s}.google:hover{background:#fafafa;border-color:#a1a1aa}
 .or[hidden]{display:none}.or{display:flex;align-items:center;gap:12px;color:#a1a1aa;font-size:12.5px;margin:20px 0}.or:before,.or:after{content:"";flex:1;height:1px;background:#e4e4e7}
 label{display:block;font-size:13px;font-weight:600;color:#3f3f46;margin:0 0 6px}
 input{width:100%;padding:11px 14px;border:1px solid #d4d4d8;border-radius:10px;background:#fff;color:#18181b;font:inherit;font-size:14.5px;outline:none;transition:border-color .15s,box-shadow .15s}input:focus{border-color:#18181b;box-shadow:0 0 0 3px #18181b14}
 .field{margin-bottom:14px}
-button{width:100%;margin-top:6px;border:0;border-radius:999px;background:#18181b;color:#fff;padding:12px;font:600 14.5px inherit;cursor:pointer;transition:background .15s}button:hover{background:#3f3f46}button:disabled{opacity:.5;cursor:default}
+button{width:100%;margin-top:6px;border:0;border-radius:999px;background:#18181b;color:#fff;padding:12px;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;transition:background .15s}button:hover{background:#3f3f46}button:disabled{opacity:.5;cursor:default}
 #error{color:#b3341f;font-size:13px;min-height:18px;margin:10px 0 0;text-align:center}
 .foot{color:#a1a1aa;font-size:12px;text-align:center;margin:22px 0 0}.foot a{color:#71717a}
+a:focus-visible,button:focus-visible{outline:3px solid #737373;outline-offset:4px}
+.password-block{position:relative}
+#password{padding-right:70px}
+#reveal{position:absolute;right:6px;top:50%;transform:translateY(-50%);margin:0;width:auto;padding:7px 10px;background:transparent;color:#3f3f46;font-size:13px;border-radius:8px}
+#reveal:hover{background:#f4f4f5}
+#hint{color:#52525b;font-size:13px;margin:6px 0 0}
+#error{overflow-wrap:anywhere}
+@media(max-width:480px){.card{padding:28px 20px 22px}input{font-size:16px}.brand{margin-bottom:22px}h1{font-size:23px}}
 </style></head><body>
 <main class="card">
 <a class="brand" href="/"><i><svg viewBox="0 0 24 24" fill="none"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" fill="#fff"/></svg></i>SignalDesk</a>
@@ -24,7 +32,10 @@ button{width:100%;margin-top:6px;border:0;border-radius:999px;background:#18181b
 <div class="or" id="ordiv" hidden>or</div>
 <form>
 <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required></div>
-<div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required minlength="10"></div>
+<div class="field"><label for="password">Password</label><div class="password-block">
+<input id="password" type="password" autocomplete="current-password" required aria-describedby="hint">
+<button id="reveal" type="button" aria-controls="password" aria-label="Show password">Show</button>
+</div><p id="hint" hidden>Use at least 10 characters.</p></div>
 <button id="submitbtn">Sign in</button>
 <p id="error" role="alert"></p>
 </form>
@@ -33,13 +44,62 @@ button{width:100%;margin-top:6px;border:0;border-radius:999px;background:#18181b
 <script>
 if(__GOOGLE_ENABLED__){document.querySelector('#google').hidden=false;document.querySelector('#ordiv').hidden=false}
 let mode='login';
-document.querySelector('#toggle').onclick=e=>{e.preventDefault();mode=mode==='login'?'signup':'login';
+const password=document.querySelector('#password');
+const reveal=document.querySelector('#reveal');
+const hint=document.querySelector('#hint');
+const form=document.querySelector('form');
+function setVisible(visible){
+  password.type=visible?'text':'password';
+  reveal.textContent=visible?'Hide':'Show';
+  reveal.setAttribute('aria-label',reveal.textContent+' password');
+}
+reveal.onclick=()=>setVisible(password.type==='password');
+document.querySelector('#toggle').onclick=e=>{e.preventDefault();if(form.getAttribute('aria-busy')==='true')return;mode=mode==='login'?'signup':'login';
 document.querySelector('#title').textContent=mode==='login'?'Sign in to your workspace':'Create your workspace';
 document.querySelector('#sub').textContent=mode==='login'?'Qualify and prepare. Your accounts and reviewed drafts are waiting.':'One login per company. Your accounts, scoring rules and drafts stay inside your own workspace.';
 document.querySelector('#submitbtn').textContent=mode==='login'?'Sign in':'Create account';
-document.querySelector('#password').autocomplete=mode==='login'?'current-password':'new-password';
+password.value='';
+setVisible(false);
+hint.hidden=mode==='login';
+if(mode==='signup')password.minLength=10;else password.removeAttribute('minlength');
+document.title=(mode==='login'?'Sign in':'Create account')+' | SignalDesk';
+password.autocomplete=mode==='login'?'current-password':'new-password';
 document.querySelector('#toggle').textContent=mode==='login'?'New here? Create an account':'Have an account? Sign in';
 document.querySelector('#error').textContent=''};
-document.querySelector('form').onsubmit=async e=>{e.preventDefault();const b=document.querySelector('#submitbtn');b.disabled=true;document.querySelector('#error').textContent='';
-try{const r=await fetch(mode==='login'?'/api/login':'/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:document.querySelector('#email').value,password:document.querySelector('#password').value})});const j=await r.json();if(!r.ok)throw Error(j.error);location.href='/'}catch(e){document.querySelector('#error').textContent=e.message}finally{b.disabled=false}}
+form.onsubmit=async event=>{
+  event.preventDefault();
+  const submit=document.querySelector('#submitbtn');
+  if(submit.disabled)return;
+  const error=document.querySelector('#error');
+  const email=document.querySelector('#email');
+  const label=submit.textContent;
+  submit.disabled=true;
+  form.setAttribute('aria-busy','true');
+  submit.textContent=mode==='login'?'Signing in…':'Creating account…';
+  error.textContent='';
+  setVisible(false);
+  const ctrl=new AbortController();
+  const timeout=setTimeout(()=>ctrl.abort(),20000);
+  try{
+    const r=await fetch(mode==='login'?'/api/login':'/api/signup',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({email:email.value.trim(),password:password.value}),signal:ctrl.signal
+    });
+    const result=await r.json().catch(()=>null);
+    if(!r.ok||!result||result.error){
+      error.textContent=r.status===429?'Too many attempts. Wait a moment before trying again.':
+        r.status>=500||!result?'SignalDesk is temporarily unavailable. Please try again.':
+        result.error||'Unable to sign in. Check your details and try again.';
+      return;
+    }
+    location.assign('/');
+  }catch(e){
+    error.textContent=ctrl.signal.aborted?'The request timed out. Try signing in again.':'Connection interrupted. Check your network and try again.';
+  }finally{
+    clearTimeout(timeout);
+    submit.disabled=false;
+    form.removeAttribute('aria-busy');
+    submit.textContent=label;
+  }
+};
 </script></body></html>
